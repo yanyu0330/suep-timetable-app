@@ -1,12 +1,19 @@
 # 上电课表 · SUEP Timetable
 
-面向上海电力大学本科生的 iOS 课表 App。原生 SwiftUI 编写，零第三方依赖，数据只保存在本机。
+面向上海电力大学本科生的课表 App。iOS 版为原生 SwiftUI、零第三方依赖；另提供 Android APK、Windows 安装包与 macOS DMG。数据默认只保存在本机。
 
 > 非学校官方 App。教务系统与校园邮箱通过官方网页登录，App 不代理、不破解、不上传账号密码。平台账号可自愿保存到本机 Keychain，用于登录页自动填充。QQ 群文件通过 iOS 系统「用其他应用打开」导入，App 不读取 QQ 登录态，也不保存 QQ 密码。智慧树/学习通/中国大学 MOOC 的在线抓取与 PDF 自动下载已移除。
 
 ![课表](docs/screenshots/shot-timetable-light.png)
 
-**下载**：iOS 源码在本仓库；macOS 安装包见 [`release/SUEPTimetable-1.0-macOS.dmg`](release/SUEPTimetable-1.0-macOS.dmg)（macOS 14+，Apple Silicon / Intel）。
+**下载**
+
+- iOS / iPadOS：源码在本仓库，用 Xcode 打开 `SUEPTimetable.xcodeproj` 运行。
+- macOS：[`release/SUEPTimetable-1.0-macOS.dmg`](release/SUEPTimetable-1.0-macOS.dmg)（macOS 14+，Apple Silicon / Intel）。
+- Android：[`release/SUEPTimetable-0.1-android.apk`](release/SUEPTimetable-0.1-android.apk)（Android 7.0+）。
+- Windows：[`release/SUEPTimetable-0.1-Windows-Setup.exe`](release/SUEPTimetable-0.1-Windows-Setup.exe)（Windows 10/11 x64）。
+
+GitHub 仓库：[yanyu0330/suep-timetable-app](https://github.com/yanyu0330/suep-timetable-app)。
 
 ## 功能
 
@@ -180,7 +187,16 @@ Config/
 scripts/
   build-macos-dmg.sh           构建 universal Catalyst App 并打包 DMG
 release/
-  SUEPTimetable-1.0-macOS.dmg  macOS 发行包
+  SUEPTimetable-1.0-macOS.dmg        macOS 发行包
+  SUEPTimetable-0.1-android.apk      Android APK
+  SUEPTimetable-0.1-Windows-Setup.exe Windows NSIS 安装包
+crossplatform/
+  web/                         Android / Windows 共用的响应式 Web UI
+    index.html
+    styles.css
+    app.js
+  android/                     Android WebView 壳（Gradle）
+  desktop/                     Electron 壳与 NSIS 安装脚本
 parsercheck/
   check.swift                  解析器命令行自测
 ```
@@ -283,6 +299,64 @@ xcrun simctl launch booted com.shiep.timetable
 
 输出会覆盖 `release/SUEPTimetable-1.0-macOS.dmg`，并打印 SHA256。
 
+## 跨平台版（Android / Windows）
+
+iOS 版是完整原生实现；Android 与 Windows 版共用同一套响应式 Web UI，分别用原生 WebView 与 Electron 打包，属于 **v0.1 核心版**，不是 iOS 功能的完全对等移植。
+
+| 功能 | iOS | Android / Windows |
+| --- | --- | --- |
+| 周课表、今日课程、课程编辑、周次/单双周 | ✅ | ✅ |
+| 粘贴文本导入 | ✅ | ✅ |
+| 教务系统网页登录、图片 OCR、QQ 群文件导入 | ✅ | ❌ |
+| 6 套主题、相册自定义背景 | ✅ | ✅（相册选图） |
+| 学习资源链接、复习路线、待办、邮箱、数据导出 | ✅ | ✅ |
+| 上课自动通知、桌面小组件、Keychain 自动登录 | ✅ | ❌ |
+
+### Android APK
+
+- 文件：[`release/SUEPTimetable-0.1-android.apk`](release/SUEPTimetable-0.1-android.apk)，约 118 KB，debug 签名。
+- 要求：Android 7.0（API 24）及以上；targetSdk 35。
+- 安装：传到手机后点开，允许「安装未知来源应用」；部分手机会提示「未经 Play 保护扫描」，选择仍要安装。
+- 已在 Android 15（API 35）arm64 模拟器安装并验证：课表、学习、待办、我的四个页面正常切换，底部导航与横向课表滚动可用。
+- 校验：SHA256 `1ffad90f661f047adcb4d35a1e1e11753646f33803876f264fe5a0099769e8a4`。
+- 这是 debug 包，未上架 Google Play；正式分发应使用 release keystore 重新签名。
+
+重新构建（JDK 17 + Android SDK 35）：
+
+```bash
+cd crossplatform/android
+JAVA_HOME=/path/to/jdk-17 \
+ANDROID_SDK_ROOT=/path/to/android-sdk \
+GRADLE_USER_HOME=/path/to/gradle-home \
+/path/to/gradle-8.7/bin/gradle --no-daemon assembleDebug
+```
+
+产物在 `app/build/outputs/apk/debug/app-debug.apk`。共享网页在 `crossplatform/web/`，Gradle 通过 `assets.srcDirs` 直接打包，不需要复制。
+
+### Windows 安装包
+
+- 文件：[`release/SUEPTimetable-0.1-Windows-Setup.exe`](release/SUEPTimetable-0.1-Windows-Setup.exe)，约 79 MB，NSIS 安装包（Windows 10/11 x64）。
+- 安装：双击后按向导安装到当前用户目录（默认 `%LOCALAPPDATA%\Programs\上电课表`），会创建桌面和开始菜单快捷方式，可在「应用和功能」卸载。
+- 未签名、未公证：Windows SmartScreen 可能提示「已保护你的电脑」，点「更多信息」→「仍要运行」。正式分发应购买代码签名证书。
+- 校验：SHA256 `8a78b0e033b4e09d12876d72e700c537624b75e21e7adbd25933c546bffc9639`。
+- **未在真实 Windows 机器上运行过**：当前只在 macOS 上编译 NSIS、校验 PE 结构，并用同一份 Electron `resources/app` 在 macOS 启动验证页面；正式发布前应在 Windows 10/11 实机安装测试。
+
+重新构建：
+
+```bash
+# 1. 准备 Electron Windows 运行时，放到 release/windows/上电课表/
+# 2. 把 crossplatform/desktop 的 main.js/preload.js/package.json 和 crossplatform/web 放进 resources/app/
+# 3. 生成安装包
+cd crossplatform/desktop
+/path/to/nsis/makensis installer.nsi
+```
+
+安装包输出到 `release/SUEPTimetable-0.1-Windows-Setup.exe`。
+
+### 直接运行 Web 版
+
+`crossplatform/web/index.html` 可以直接用浏览器打开，也可以放到任意静态服务器；数据保存在浏览器 `localStorage`，不上传。适合快速预览或自行套壳。
+
 ## TestFlight 发布
 
 TestFlight **不能使用免费 Personal Team 上传**。当前 Mac 上登录的是「贝妮 张 (Personal Team)」，Team ID 为 `ZJ2J83SU6H`，只能装到本机调试；要发布 TestFlight，需要先加入 Apple Developer Program（99 美元/年，个人或组织均可）。
@@ -380,8 +454,14 @@ App 内的教务/邮箱页面使用系统 `WKWebView`，网络出口和 Safari �
 - 桌面小组件依赖 App Group，免费 Personal Team 不支持该能力：请用 `SUEPTimetable-Free` scheme 装到手机（小组件会显示空数据），或升级付费账号后使用 `SUEPTimetable` scheme 获得完整 widget 数据。
 - macOS 版是 Mac Catalyst：界面为 iPad 布局、字号偏小，不支持桌面小组件，数据与 iPhone 分开存储；DMG 使用 ad-hoc 签名、未公证，首次打开需右键 → 打开或移除 quarantine 属性。公开分发应使用付费开发者账号签名并 notarize。
 - 示例课程为演示数据，首次启动后可在「我的 → 清空全部数据」后导入自己的课表。
+- Android / Windows 为 v0.1 核心版，共用 Web UI：没有教务网页自动登录、图片 OCR、QQ 群文件导入、上课通知、桌面小组件和 Keychain 自动登录；导入使用粘贴文本。
+- Windows 安装包未签名、未在真实 Windows 机器上运行过，只校验了 NSIS/PE 结构并验证了同一份 Electron 资源；首次运行可能触发 SmartScreen。Android 为 debug 签名，未上架应用商店。
 
 ## 截图
+
+| Android 版（课表） | Android 版（学习） | Windows 版（Electron） |
+| --- | --- | --- |
+| ![](docs/screenshots/android-timetable.png) | ![](docs/screenshots/android-study.png) | ![](docs/screenshots/windows-electron.png) |
 
 | macOS 版（Catalyst） |
 | --- |

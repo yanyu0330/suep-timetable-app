@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#eef6ff">
+<title>上电课表</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="app">
+  <div id="toast" class="toast" role="status"></div>
+  <header id="topbar" class="topbar"></header>
+  <main id="view" class="view"></main>
+  <nav id="tabbar" class="tabbar" aria-label="主导航"></nav>
+</div>
+<div id="modal" class="modal" hidden></div>
+<input id="fileInput" type="file" accept="application/json" hidden>
+<input id="imageInput" type="file" accept="image/*" hidden>
+<script src="app.js"></script>
+</body>
+</html>

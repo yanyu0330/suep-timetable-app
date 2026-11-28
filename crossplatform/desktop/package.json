@@ -1,0 +1,10 @@
+{
+  "name": "suep-timetable",
+  "productName": "上电课表",
+  "version": "0.1.0",
+  "description": "上海电力大学课表 App · Windows 桌面版",
+  "main": "main.js",
+  "author": "yanyu0330",
+  "license": "UNLICENSED",
+  "private": true
+}

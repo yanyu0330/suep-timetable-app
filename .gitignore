@@ -15,3 +15,13 @@ xcuserdata/
 /sample-timetable.jpg
 /.tmp-module-cache/
 /.tools/
+
+# packaged Windows runtime staging
+/release/windows/
+/SUEP-TimeTable/
+
+# Android local build caches
+/crossplatform/android/.gradle/
+/crossplatform/android/build/
+/crossplatform/android/app/build/
+/crossplatform/android/local.properties
