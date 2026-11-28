@@ -1,0 +1,17 @@
+DerivedData/
+DerivedDataFree/
+DerivedDataMac/
+DerivedDataMacFree/
+/.mac-tmp/
+ModuleCache/
+build/
+*.xcuserstate
+xcuserdata/
+.DS_Store
+
+# local build/test artifacts, not part of the source repository
+/shot-*.png
+/iphone-screen.png
+/sample-timetable.jpg
+/.tmp-module-cache/
+/.tools/
