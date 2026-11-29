@@ -419,6 +419,7 @@ TestFlight **不能使用免费 Personal Team 上传**。当前 Mac 上登录的
 - macOS：`scripts/build-macos-dmg.sh` 构建 universal Catalyst App（x86_64 + arm64），`hdiutil verify` 校验 VALID；从挂载的 DMG 直接启动「上电课表」，课表/学习页正常，截图 `docs/screenshots/mac-timetable.png`。
 - PWA（`crossplatform/web`，127.0.0.1:8765）：Chromium `Page.getAppManifest` errors 为空、`Page.getInstallabilityErrors` 为空；Service Worker 缓存键 `suep-timetable-pwa-v1` 包含首页、样式、脚本、manifest、5 个图标；`?tab=timetable|todo|study` 能直接打开对应页面并同步 URL；CDP 断网后 `reload()` 仍显示课表（`controlled:true`）。
 - PWA 部署路径（`docs/pwa`，127.0.0.1:8766/pwa/）：controller 为 `/pwa/sw.js`，缓存条目全部在 `/pwa/` 下，manifest 无错误、安装资格检查通过；断网刷新仍可打开；访问 `/` 会自动跳到 `/pwa/`。
+- 公开 GitHub Pages（`https://yanyu0330.github.io/suep-timetable-app/pwa/`）：HTTP 200；controller 为同目录 `sw.js`，manifest 与 `sw.js` MIME 正确（`application/manifest+json`、`application/javascript`）；`Page.getInstallabilityErrors` 为空；CDP 断网刷新后仍显示课表（`controlled:true`）。
 - 5 个 Tab、6 套主题、课程详情/编辑、导入预览、复习路线、邮箱登录页均已截图验证。
 - 课表图片识别在 iPhone 18 Pro 模拟器验证：真实课表截图 OCR 得到 85 行文字、7 个星期表头、6 门次课程（高等数学 A(1)/贺君燕/3-18 周、大学英语B听说/付宁、绿色电网与低碳系统/李晓露 等）；合成表格测试能正确还原跨节课程与教师/教室，识别不准的课程可展开文字手动修正。
 - 统一认证登录页在 iPhone 18 Pro 模拟器验证：直接用原始 URL 时 WKWebView 日志显示预连接 `jw.shiep.edu.cn:80` 卡住，约 40 秒后 `-1001`；改用 `SSOLoginLoader` 预取 HTML 后登录表单能立即显示。入口一按钮改为发 `ssoLogin` 消息，原生收到后载入预取表单；WKWebView 自动点击测试返回 `COUNT 1`，截图 `shot-sso-native.png` 显示统一身份认证登录表单。用测试账号 POST 验证：服务端返回「您提供的用户名或者密码有误」，没有出现「应用未注册」，说明隐藏 `service` 的登录提交参数被 CAS 接受。
