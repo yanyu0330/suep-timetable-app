@@ -37,6 +37,7 @@ function icon(name, cls = '') {
     close: '<path d="M6 6l12 12M18 6L6 18"/>',
     download: '<path d="M12 3v12M7 10l5 5 5-5M4 21h16"/>',
     upload: '<path d="M12 21V9M7 14l5-5 5 5M4 3h16"/>',
+    install: '<path d="M12 3v10M8 9l4 4 4-4"/><rect x="4" y="16" width="16" height="5" rx="2"/>',
     link: '<path d="M10 13a5 5 0 007 0l2-2a5 5 0 00-7-7l-1 1"/><path d="M14 11a5 5 0 00-7 0l-2 2a5 5 0 007 7l1-1"/>',
     trash: '<path d="M4 7h16M9 7V5h6v2M7 7l1 13h8l1-13"/>',
     edit: '<path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M14 6l4 4"/>',
@@ -111,9 +112,25 @@ if (/Android/i.test(navigator.userAgent)) {
     if (sb > 0) document.documentElement.style.setProperty('--android-status', sb + 'px');
   } catch (e) {}
 }
-let currentTab = 'timetable';
+const INITIAL_TAB = (new URLSearchParams(location.search).get('tab') || location.hash.replace(/^#/, '')).toLowerCase();
+let currentTab = ['timetable','study','todo','mail','profile'].includes(INITIAL_TAB) ? INITIAL_TAB : 'timetable';
 let viewWeek = null;
 let todoFilter = 'all';
+let deferredInstallPrompt = null;
+let swRegistration = null;
+const IS_IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+  (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const IS_ANDROID = /Android/i.test(navigator.userAgent);
+
+function isStandalone(){
+  return window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+}
+function syncStandaloneClass(){
+  const standalone = isStandalone();
+  document.documentElement.classList.toggle('standalone', standalone);
+  return standalone;
+}
+syncStandaloneClass();
 
 function loadState(){
   try {
@@ -204,12 +221,17 @@ function greet(){
 }
 function renderTopbar(){
   const s = settings();
-  $('#topbar').innerHTML =
+  const top = $('#topbar');
+  if (!top) return;
+  const installButton = isStandalone() ? '' :
+    '<button class="icon-btn install" data-action="install-pwa" title="安装到桌面" aria-label="安装到桌面">' + icon('install') + '</button>';
+  top.innerHTML =
     '<div class="brand">' +
       '<div class="brand-mark">' + icon('calendar') + '</div>' +
-      '<div><h1>上电课表</h1><small>' + esc(s.semesterName) + ' · 第 ' + currentWeek() + ' 周</small></div>' +
+      '<div><h1>上电课表</h1><small title="' + esc(s.semesterName) + ' · 第 ' + currentWeek() + ' 周"><span class="semester">' + esc(s.semesterName) + '</span><span class="topbar-dot"> · </span><span>第 ' + currentWeek() + ' 周</span></small></div>' +
     '</div>' +
     '<div class="top-actions">' +
+      installButton +
       '<button class="icon-btn" data-action="theme" title="主题">' + icon('palette') + '</button>' +
       '<button class="icon-btn" data-action="add-course" title="添加课程">' + icon('plus') + '</button>' +
     '</div>';
@@ -391,11 +413,135 @@ function viewMail(){
       '<div class="divider"></div><div class="row between small"><span class="muted">网页版</span><b>mail.shiep.edu.cn</b></div><div class="row between small" style="margin-top:9px"><span class="muted">学生邮箱</span><b>学号@mail.shiep.edu.cn</b></div><div class="row between small" style="margin-top:9px"><span class="muted">IMAP</span><b>imap.shiep.edu.cn</b></div></section>';
 }
 
+function installCardHTML(){
+  const installed = isStandalone();
+  const title = installed ? '已安装到桌面' : '安装到桌面';
+  const text = installed
+    ? '当前以独立窗口运行，课表、待办和学习资源离线也能打开。'
+    : '装到桌面后全屏打开，不受浏览器地址栏干扰；断网也能查看已缓存的课表。';
+  const button = installed
+    ? '<button class="btn soft block" style="margin-top:12px" data-action="check-update">检查更新</button>'
+    : '<button class="btn block" style="margin-top:12px" data-action="install-pwa">' + icon('install') + (IS_IOS ? '查看添加到主屏幕步骤' : '安装上电课表') + '</button>';
+  const hint = installed
+    ? '数据仍只保存在本机；清除网站数据会丢失，重要课表请先导出 JSON。'
+    : (IS_IOS ? 'iPhone / iPad 请用 Safari 打开，点分享 → 添加到主屏幕。' : '安装不需要应用商店；数据仍只保存在本机。');
+  return '<section class="card install-card">' +
+    '<div class="row" style="align-items:flex-start"><div class="install-mark">' + icon(installed ? 'calendar' : 'install') + '</div>' +
+      '<div class="grow"><div class="row between"><b style="font-size:16px">' + title + '</b><span class="pill ' + (installed ? 'ok' : 'accent') + '">' + (installed ? '独立应用' : 'PWA') + '</span></div>' +
+      '<p class="small muted" style="margin-top:5px;line-height:1.55">' + text + '</p></div></div>' +
+    button +
+    '<p class="hint" style="margin-top:8px">' + hint + '</p>' +
+  '</section>';
+}
+
+function installSteps(){
+  if (IS_IOS) return [
+    ['1', '用 Safari 打开本页', '微信、Chrome 内不能添加，请先复制链接到 Safari。'],
+    ['2', '点底部分享按钮', '就是方框带向上箭头的图标。'],
+    ['3', '选择「添加到主屏幕」', '确认名称后点「添加」，桌面就会出现上电课表。']
+  ];
+  if (IS_ANDROID) return [
+    ['1', '用 Chrome 打开本页', '其他浏览器可能没有安装入口。'],
+    ['2', '点右上角「⋮」菜单', '选择「安装应用」或「添加到主屏幕」。'],
+    ['3', '确认安装', '之后从桌面图标打开，就是独立窗口。']
+  ];
+  return [
+    ['1', '看地址栏右侧', 'Chrome / Edge 出现安装图标时，直接点它。'],
+    ['2', '或打开浏览器菜单', '选择「安装上电课表 / 安装应用」。'],
+    ['3', '确认安装', '会作为独立窗口打开，并可固定到程序坞或任务栏。']
+  ];
+}
+
+function openInstallHelp(){
+  const steps = installSteps().map(s =>
+    '<div class="install-step"><i>' + s[0] + '</i><div><b>' + s[1] + '</b><p>' + s[2] + '</p></div></div>'
+  ).join('');
+  openSheet(sheetHead('安装到桌面') +
+    '<div class="install-hero"><div class="install-mark">' + icon('install') + '</div><div><b style="font-size:17px">上电课表 · PWA</b><p class="small muted" style="margin-top:4px">可安装、可离线；不需要应用商店。</p></div></div>' +
+    '<div class="install-steps">' + steps + '</div>' +
+    (IS_IOS ? '<button class="btn soft block" style="margin-top:12px" data-action="copy-link">' + icon('link') + '复制链接去 Safari 打开</button>' : '') +
+    '<p class="hint" style="margin-top:12px">安装后课表离线可看；课表、待办等数据只存在本机。清除浏览器网站数据或卸载会丢失，建议在「我的 → 数据」里导出 JSON 备份。</p>'
+  );
+}
+
+async function installPWA(){
+  if (isStandalone()) { toast('已经在独立窗口中运行'); return; }
+  if (deferredInstallPrompt) {
+    const promptEvent = deferredInstallPrompt;
+    deferredInstallPrompt = null;
+    try {
+      promptEvent.prompt();
+      const choice = await promptEvent.userChoice;
+      toast(choice && choice.outcome === 'accepted' ? '正在安装…' : '已取消安装');
+    } catch (e) {
+      openInstallHelp();
+    }
+    render();
+    return;
+  }
+  openInstallHelp();
+}
+
+async function checkForUpdates(){
+  if (!('serviceWorker' in navigator)) { toast('当前浏览器不支持离线缓存'); return; }
+  try {
+    const reg = swRegistration || await navigator.serviceWorker.getRegistration();
+    if (!reg) { toast('离线缓存尚未就绪，请联网刷新一次'); return; }
+    await reg.update();
+    toast('已检查更新，下次打开生效');
+  } catch (e) {
+    toast('检查更新失败，请稍后再试');
+  }
+}
+
+function fallbackCopy(text, done){
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  ta.setAttribute('readonly', '');
+  ta.style.position = 'fixed';
+  ta.style.left = '-9999px';
+  ta.style.opacity = '0';
+  document.body.appendChild(ta);
+  ta.select();
+  try { document.execCommand('copy'); done(); } catch (e) { alert(text); }
+  ta.remove();
+}
+
+function copyCurrentLink(){
+  const text = location.href;
+  const done = () => toast('链接已复制，请到 Safari 打开');
+  if (navigator.clipboard && window.isSecureContext) {
+    navigator.clipboard.writeText(text).then(done).catch(() => fallbackCopy(text, done));
+  } else {
+    fallbackCopy(text, done);
+  }
+}
+
+async function registerServiceWorker(){
+  if (!('serviceWorker' in navigator)) return;
+  if (location.protocol !== 'https:' && !['localhost', '127.0.0.1', '::1'].includes(location.hostname)) return;
+  try {
+    swRegistration = await navigator.serviceWorker.register('sw.js');
+    swRegistration.addEventListener('updatefound', () => {
+      const worker = swRegistration.installing;
+      if (!worker) return;
+      worker.addEventListener('statechange', () => {
+        if (worker.state === 'installed' && navigator.serviceWorker.controller) {
+          toast('新版本已缓存，下次打开生效');
+        }
+      });
+    });
+  } catch (e) {
+    console.warn('Service worker registration failed', e);
+  }
+}
+
 function viewProfile(){
   const s = settings();
   const totalCredits = 0;
   return '<section class="card"><div class="row"><div class="avatar">' + esc((s.studentName||'上').slice(0,1)) + '</div><div class="grow"><b style="font-size:20px">' + esc(s.studentName) + '</b><p class="small muted" style="margin-top:4px">' + esc(s.studentID) + '</p><p class="small" style="margin-top:4px;color:var(--accent)">' + esc(s.semesterName) + '</p></div></div>' +
     '<div class="stat-grid" style="margin-top:16px"><div class="stat"><b>' + state.courses.length + '</b><span>门课程</span></div><div class="stat"><b>' + state.resources.length + '</b><span>个资源</span></div><div class="stat"><b>' + state.todos.filter(t=>!t.done).length + '</b><span>待办</span></div><div class="stat"><b>' + (state.plans||[]).length + '</b><span>路线</span></div></div></section>' +
+    installCardHTML() +
     '<section class="card"><div class="section-head" style="margin:0 0 12px"><h3>学期与个人信息</h3></div>' +
       '<div class="field"><label>姓名</label><input class="input" data-setting="studentName" value="' + esc(s.studentName) + '"></div>' +
       '<div class="field"><label>学号</label><input class="input" data-setting="studentID" value="' + esc(s.studentID) + '"></div>' +
@@ -598,9 +744,21 @@ function render(){
   }
 }
 
+function syncURL(){
+  if (location.protocol === 'file:') return;
+  try {
+    const url = new URL(location.href);
+    if (currentTab === 'timetable') url.searchParams.delete('tab');
+    else url.searchParams.set('tab', currentTab);
+    history.replaceState(null, '', url.pathname + url.search + url.hash);
+  } catch (e) {}
+}
+
 function navigate(tab){
+  if (!['timetable','study','todo','mail','profile'].includes(tab)) tab = 'timetable';
   currentTab = tab;
   if (tab === 'timetable' && !viewWeek) viewWeek = currentWeek();
+  syncURL();
   render();
   window.scrollTo({top:0,behavior:'smooth'});
 }
@@ -623,6 +781,9 @@ document.addEventListener('click', e => {
   if (!el) return;
   const action = el.dataset.action;
   if (action === 'theme') openTheme();
+  else if (action === 'install-pwa') installPWA();
+  else if (action === 'check-update') checkForUpdates();
+  else if (action === 'copy-link') copyCurrentLink();
   else if (action === 'add-course') openCourseEditor(null);
   else if (action === 'edit-course') openCourseEditor(el.dataset.id);
   else if (action === 'prev-week') { viewWeek = Math.max(1, (viewWeek||currentWeek())-1); render(); }
@@ -726,6 +887,30 @@ function savePlan(){
 
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet(); });
 window.addEventListener('resize', () => {});
-window.addEventListener('DOMContentLoaded', () => { applyTheme(); render(); });
+
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  deferredInstallPrompt = e;
+  if (document.readyState !== 'loading' && $('#view')) {
+    renderTopbar();
+    if (currentTab === 'profile') render();
+  }
+});
+window.addEventListener('appinstalled', () => {
+  deferredInstallPrompt = null;
+  syncStandaloneClass();
+  toast('已安装到桌面');
+  render();
+});
+const standaloneQuery = window.matchMedia('(display-mode: standalone)');
+const onStandaloneChange = () => { syncStandaloneClass(); if ($('#view')) render(); };
+if (standaloneQuery.addEventListener) standaloneQuery.addEventListener('change', onStandaloneChange);
+else if (standaloneQuery.addListener) standaloneQuery.addListener(onStandaloneChange);
+
+window.addEventListener('offline', () => toast('当前离线，已显示离线缓存'));
+window.addEventListener('online', () => toast('网络已恢复'));
+
+window.addEventListener('DOMContentLoaded', () => { syncStandaloneClass(); applyTheme(); render(); registerServiceWorker(); });
 applyTheme();
 render();
+registerServiceWorker();

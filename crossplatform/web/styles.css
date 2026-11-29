@@ -40,7 +40,7 @@ h1,h2,h3,p{margin:0}
 }
 .brand-mark svg{width:22px;height:22px}
 .brand h1{font-size:19px;line-height:1.1;letter-spacing:.2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.brand small{display:block;color:var(--muted);font-size:11px;margin-top:3px}
+.brand small{display:block;color:var(--muted);font-size:11px;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:230px}
 .top-actions{display:flex;gap:8px;flex:0 0 auto}
 .icon-btn{
   width:40px;height:40px;border-radius:13px;display:grid;place-items:center;
@@ -49,6 +49,7 @@ h1,h2,h3,p{margin:0}
 }
 .icon-btn:hover{transform:translateY(-1px)}
 .icon-btn svg{width:20px;height:20px}
+.icon-btn.install{color:var(--accent);background:color-mix(in srgb,var(--accent) 11%,var(--card-solid))}
 .view{display:flex;flex-direction:column;gap:16px;animation:fade .22s ease}
 @keyframes fade{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
 
@@ -262,6 +263,33 @@ textarea{resize:vertical;min-height:100px;line-height:1.55}
 .seg button{flex:1;padding:8px;border-radius:10px;font-size:12px;color:var(--muted)}
 .seg button.on{background:var(--card-solid);color:var(--ink);font-weight:700;box-shadow:0 2px 8px rgba(24,45,84,.08)}
 
+.install-card{overflow:hidden;position:relative}
+.install-card::after{
+  content:"";position:absolute;width:150px;height:150px;right:-60px;top:-70px;border-radius:50%;
+  background:radial-gradient(circle,color-mix(in srgb,var(--accent) 18%,transparent),transparent 70%);
+  pointer-events:none;
+}
+.install-mark{
+  width:50px;height:50px;border-radius:16px;display:grid;place-items:center;flex:0 0 auto;
+  background:linear-gradient(145deg,var(--accent),var(--accent-2));color:#fff;
+  box-shadow:0 10px 24px color-mix(in srgb,var(--accent) 26%,transparent);
+}
+.install-mark svg{width:25px;height:25px}
+.install-hero{display:flex;align-items:center;gap:13px;padding:13px;border-radius:16px;background:var(--field);border:1px solid var(--line);margin-bottom:14px}
+.install-steps{display:flex;flex-direction:column;gap:2px}
+.install-step{display:flex;gap:11px;padding:11px 0;border-top:1px solid var(--line)}
+.install-step:first-child{border-top:0}
+.install-step i{
+  width:25px;height:25px;border-radius:50%;background:color-mix(in srgb,var(--accent) 12%,transparent);
+  color:var(--accent);font-style:normal;font-size:11px;font-weight:800;display:grid;place-items:center;flex:0 0 auto;
+}
+.install-step b{display:block;font-size:13px}
+.install-step p{font-size:11px;line-height:1.55;color:var(--muted);margin-top:3px}
+
+.standalone #app{padding-top:calc(10px + env(safe-area-inset-top,0px))}
+.standalone .topbar{padding-top:2px}
+.standalone .tabbar{bottom:calc(10px + env(safe-area-inset-bottom,0px))}
+
 .toast{
   position:fixed;left:50%;bottom:calc(92px + var(--safe-bottom));transform:translate(-50%,12px);
   background:#101a2e;color:#fff;font-size:12px;padding:10px 15px;border-radius:12px;z-index:200;
@@ -283,6 +311,13 @@ textarea{resize:vertical;min-height:100px;line-height:1.55}
   .timetable{grid-template-columns:38px repeat(7,minmax(80px,1fr));min-width:700px}
   .course-block b{font-size:9.5px}
   .three-col{grid-template-columns:1fr 1fr}
+}
+@media (max-width:430px){
+  .top-actions{gap:6px}
+  .top-actions .icon-btn{width:37px;height:37px;border-radius:12px}
+  .brand h1{font-size:18px}
+  .brand small{max-width:150px}
+  .brand small .semester,.brand small .topbar-dot{display:none}
 }
 @media (min-width:820px){
   .desktop-only{display:block}

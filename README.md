@@ -1,6 +1,6 @@
 # 上电课表 · SUEP Timetable
 
-面向上海电力大学本科生的课表 App。iOS 版为原生 SwiftUI、零第三方依赖；另提供 Android APK、Windows 安装包与 macOS DMG。数据默认只保存在本机。
+面向上海电力大学本科生的课表 App。iOS 版为原生 SwiftUI、零第三方依赖；另提供 Android APK、Windows 安装包、macOS DMG，以及可安装到桌面、支持离线打开的 PWA 网页版。数据默认只保存在本机。
 
 > 非学校官方 App。教务系统与校园邮箱通过官方网页登录，App 不代理、不破解、不上传账号密码。平台账号可自愿保存到本机 Keychain，用于登录页自动填充。QQ 群文件通过 iOS 系统「用其他应用打开」导入，App 不读取 QQ 登录态，也不保存 QQ 密码。智慧树/学习通/中国大学 MOOC 的在线抓取与 PDF 自动下载已移除。
 
@@ -12,6 +12,7 @@
 - macOS：[`release/SUEPTimetable-1.0-macOS.dmg`](release/SUEPTimetable-1.0-macOS.dmg)（macOS 14+，Apple Silicon / Intel）。
 - Android：[`release/SUEPTimetable-0.1-android.apk`](release/SUEPTimetable-0.1-android.apk)（Android 7.0+）。
 - Windows：[`release/SUEPTimetable-0.1-Windows-Setup.exe`](release/SUEPTimetable-0.1-Windows-Setup.exe)（Windows 10/11 x64）。
+- PWA 网页版：[yanyu0330.github.io/suep-timetable-app/pwa](https://yanyu0330.github.io/suep-timetable-app/pwa/)（手机/电脑浏览器打开，可安装到桌面，离线可看课表）。
 
 GitHub 仓库：[yanyu0330/suep-timetable-app](https://github.com/yanyu0330/suep-timetable-app)。
 
@@ -137,6 +138,7 @@ GitHub 仓库：[yanyu0330/suep-timetable-app](https://github.com/yanyu0330/suep
 - `NWPathMonitor` + 前台恢复监听，在校园网/VPN 恢复后自动重试失败页面；已声明本地网络权限用途。
 - `NetworkDiagnostics`：用 ephemeral URLSession 并行探测教务系统、学校 VPN、统一认证与公网基准，把 NSURLError 错误码翻译成中文排查建议。
 - `PhotosPicker` 选择背景，无需相册权限弹窗。
+- 跨平台 Web 版使用原生 HTML/CSS/JavaScript，无框架；数据存 `localStorage`。PWA 通过 `manifest.webmanifest` + `sw.js` 实现安装、独立窗口、App Shell 离线缓存与更新提示；`docs/pwa` 由 `scripts/build-pwa.sh` 生成，部署到 GitHub Pages。
 - macOS 发行版使用 **Mac Catalyst** 复用同一套 SwiftUI/UIKit 代码；`MacWindowConfigurator` 设置窗口最小/最大尺寸与默认 1000×740 窗口。
 - 无网络请求库、无数据库、无分析 SDK、无第三方包。
 
@@ -186,17 +188,25 @@ Config/
   Info.plist                   本地网络权限、校内与学习平台域名 HTTP 例外
 scripts/
   build-macos-dmg.sh           构建 universal Catalyst App 并打包 DMG
+  build-pwa.sh                 把 crossplatform/web 复制到 docs/pwa（GitHub Pages）
 release/
   SUEPTimetable-1.0-macOS.dmg        macOS 发行包
   SUEPTimetable-0.1-android.apk      Android APK
   SUEPTimetable-0.1-Windows-Setup.exe Windows NSIS 安装包
 crossplatform/
-  web/                         Android / Windows 共用的响应式 Web UI
-    index.html
-    styles.css
-    app.js
+  web/                         Android / Windows / PWA 共用的响应式 Web UI
+    index.html                 页面外壳、PWA meta 与图标声明
+    styles.css                 6 套主题、响应式布局、standalone 安全区
+    app.js                     课表/待办/学习/复习路线/邮箱/安装引导/SW 注册
+    manifest.webmanifest       PWA 清单、快捷方式、图标与截图
+    sw.js                      App Shell 缓存、离线回退与后台更新
+    icons/                     32/180/192/512 与 maskable 图标
+    screenshots/               PWA 安装提示用的手机/桌面截图
   android/                     Android WebView 壳（Gradle）
   desktop/                     Electron 壳与 NSIS 安装脚本
+docs/
+  index.html                   GitHub Pages 落地页（自动跳转 /pwa/）
+  pwa/                         PWA 部署副本（由 scripts/build-pwa.sh 生成）
 parsercheck/
   check.swift                  解析器命令行自测
 ```
@@ -276,6 +286,38 @@ xcrun simctl launch booted com.shiep.timetable
     OTHER_SWIFT_FLAGS='-Xfrontend -disable-sandbox' build
   ```
 
+## PWA 网页版（可安装 / 离线）
+
+地址：**[yanyu0330.github.io/suep-timetable-app/pwa](https://yanyu0330.github.io/suep-timetable-app/pwa/)**。不需要应用商店，也不会上传课表数据；首次打开后浏览器会缓存页面，断网仍能看已缓存的课表与待办。
+
+| 平台 | 安装方式 |
+| --- | --- |
+| iPhone / iPad | **必须用 Safari** 打开链接 → 底部「分享」→「添加到主屏幕」→ 添加。微信、Chrome 等内置浏览器不能直接添加，可先复制链接到 Safari。 |
+| Android | Chrome / Edge 打开 → 右上角菜单 →「安装应用」或「添加到主屏幕」。 |
+| Windows / macOS | Chrome / Edge 打开 → 地址栏右侧的安装图标，或菜单 →「安装上电课表 / 安装应用」。 |
+
+安装后以独立窗口运行，不受浏览器地址栏干扰；桌面图标与启动页使用上电课表图标。页面内「我的」也有「安装到桌面」卡片和分平台步骤。
+
+- 离线范围：只保证已缓存的 App Shell（课表页面、样式、脚本、图标）。课表/待办/学习资源/复习路线数据保存在浏览器 `localStorage`，不经过服务器。
+- 数据备份：清除浏览器网站数据或卸载 PWA 会删除本地数据。建议在「我的 → 数据」里导出 JSON 备份。
+- 与 iOS 版的差异：PWA 复用 Android / Windows 的共享 Web 核心，**没有**教务系统网页登录、课表图片 OCR、QQ 群文件导入、Keychain 自动登录、桌面小组件和上课本地通知；导入目前使用「粘贴文本」。邮箱按钮打开网页版邮箱。
+- 主题、相册背景、周课表、今日课程、课程编辑、周次/单双周、待办、学习资源、复习路线、JSON 导入导出均可使用。
+
+本地预览与部署：
+
+```bash
+# 本地预览（http://127.0.0.1:8765）
+cd crossplatform/web
+python3 -m http.server 8765
+
+# 更新 GitHub Pages 的部署副本
+./scripts/build-pwa.sh
+```
+
+GitHub Pages 设置为 **Source: Deploy from a branch → main → /docs**。`docs/index.html` 会自动跳到 `docs/pwa/`；`docs/pwa/` 是 `crossplatform/web/` 的完整副本，包含 `manifest.webmanifest`、`sw.js`、图标和截图。
+
+> Service Worker 需要 HTTPS 或 localhost；直接双击 `index.html`（`file://`）不会注册离线缓存，但页面功能仍可使用。
+
 ## macOS 版（DMG）
 
 发行包在 [`release/SUEPTimetable-1.0-macOS.dmg`](release/SUEPTimetable-1.0-macOS.dmg)（3.8 MB），直接从 DMG 把「上电课表.app」拖进 Applications 即可。
@@ -299,11 +341,11 @@ xcrun simctl launch booted com.shiep.timetable
 
 输出会覆盖 `release/SUEPTimetable-1.0-macOS.dmg`，并打印 SHA256。
 
-## 跨平台版（Android / Windows）
+## 跨平台版（Android / Windows / PWA）
 
-iOS 版是完整原生实现；Android 与 Windows 版共用同一套响应式 Web UI，分别用原生 WebView 与 Electron 打包，属于 **v0.1 核心版**，不是 iOS 功能的完全对等移植。
+iOS 版是完整原生实现；Android、Windows 与 PWA 共用同一套响应式 Web UI，分别用原生 WebView、Electron 与 Service Worker 承载，属于 **v0.1 核心版**，不是 iOS 功能的完全对等移植。
 
-| 功能 | iOS | Android / Windows |
+| 功能 | iOS | Android / Windows / PWA |
 | --- | --- | --- |
 | 周课表、今日课程、课程编辑、周次/单双周 | ✅ | ✅ |
 | 粘贴文本导入 | ✅ | ✅ |
@@ -353,9 +395,9 @@ cd crossplatform/desktop
 
 安装包输出到 `release/SUEPTimetable-0.1-Windows-Setup.exe`。
 
-### 直接运行 Web 版
+### PWA / 直接运行 Web 版
 
-`crossplatform/web/index.html` 可以直接用浏览器打开，也可以放到任意静态服务器；数据保存在浏览器 `localStorage`，不上传。适合快速预览或自行套壳。
+PWA 的安装步骤、离线说明与部署方式见上面的 [PWA 网页版](#pwa-网页版可安装--离线)。`crossplatform/web/index.html` 也可以直接用浏览器打开，或放到任意静态服务器；数据保存在浏览器 `localStorage`，不上传。
 
 ## TestFlight 发布
 
@@ -375,6 +417,8 @@ TestFlight **不能使用免费 Personal Team 上传**。当前 Mac 上登录的
 
 - 构建：`** BUILD SUCCEEDED **`（iPhone 18 Pro 模拟器，iOS 27.2 SDK，Swift 6.4.2）；加入 Mac 窗口适配后重新构建并启动 iOS 版验证，课表显示正常。
 - macOS：`scripts/build-macos-dmg.sh` 构建 universal Catalyst App（x86_64 + arm64），`hdiutil verify` 校验 VALID；从挂载的 DMG 直接启动「上电课表」，课表/学习页正常，截图 `docs/screenshots/mac-timetable.png`。
+- PWA（`crossplatform/web`，127.0.0.1:8765）：Chromium `Page.getAppManifest` errors 为空、`Page.getInstallabilityErrors` 为空；Service Worker 缓存键 `suep-timetable-pwa-v1` 包含首页、样式、脚本、manifest、5 个图标；`?tab=timetable|todo|study` 能直接打开对应页面并同步 URL；CDP 断网后 `reload()` 仍显示课表（`controlled:true`）。
+- PWA 部署路径（`docs/pwa`，127.0.0.1:8766/pwa/）：controller 为 `/pwa/sw.js`，缓存条目全部在 `/pwa/` 下，manifest 无错误、安装资格检查通过；断网刷新仍可打开；访问 `/` 会自动跳到 `/pwa/`。
 - 5 个 Tab、6 套主题、课程详情/编辑、导入预览、复习路线、邮箱登录页均已截图验证。
 - 课表图片识别在 iPhone 18 Pro 模拟器验证：真实课表截图 OCR 得到 85 行文字、7 个星期表头、6 门次课程（高等数学 A(1)/贺君燕/3-18 周、大学英语B听说/付宁、绿色电网与低碳系统/李晓露 等）；合成表格测试能正确还原跨节课程与教师/教室，识别不准的课程可展开文字手动修正。
 - 统一认证登录页在 iPhone 18 Pro 模拟器验证：直接用原始 URL 时 WKWebView 日志显示预连接 `jw.shiep.edu.cn:80` 卡住，约 40 秒后 `-1001`；改用 `SSOLoginLoader` 预取 HTML 后登录表单能立即显示。入口一按钮改为发 `ssoLogin` 消息，原生收到后载入预取表单；WKWebView 自动点击测试返回 `COUNT 1`，截图 `shot-sso-native.png` 显示统一身份认证登录表单。用测试账号 POST 验证：服务端返回「您提供的用户名或者密码有误」，没有出现「应用未注册」，说明隐藏 `service` 的登录提交参数被 CAS 接受。
@@ -429,6 +473,7 @@ xcrun simctl launch booted com.shiep.timetable -skipWelcome -preview credentialE
 - 设置页不回显已保存密码；编辑时留空表示沿用旧密码。删除平台账号或「清空全部数据」会删除对应 Keychain 条目。卸载 App 不会自动删除 Keychain，需要先在设置里删除。
 - 邮箱页面仍使用网页版登录，App 不保存邮箱密码；只有用户单独保存的学校统一认证账号会在 `jw.shiep.edu.cn` / `ids.shiep.edu.cn` 登录页自动填充（不会匹配 `mail.shiep.edu.cn`）。
 - 自定义背景只保存在本机。
+- PWA 的课表、待办、资源与背景保存在浏览器 `localStorage`，不上传；Service Worker 只缓存 App 自身的静态文件，不接入第三方统计或广告脚本。
 - 导出备份由用户主动通过系统分享面板处理，不包含平台密码。
 
 ## 校园网打开超时怎么排查
@@ -454,10 +499,15 @@ App 内的教务/邮箱页面使用系统 `WKWebView`，网络出口和 Safari �
 - 桌面小组件依赖 App Group，免费 Personal Team 不支持该能力：请用 `SUEPTimetable-Free` scheme 装到手机（小组件会显示空数据），或升级付费账号后使用 `SUEPTimetable` scheme 获得完整 widget 数据。
 - macOS 版是 Mac Catalyst：界面为 iPad 布局、字号偏小，不支持桌面小组件，数据与 iPhone 分开存储；DMG 使用 ad-hoc 签名、未公证，首次打开需右键 → 打开或移除 quarantine 属性。公开分发应使用付费开发者账号签名并 notarize。
 - 示例课程为演示数据，首次启动后可在「我的 → 清空全部数据」后导入自己的课表。
-- Android / Windows 为 v0.1 核心版，共用 Web UI：没有教务网页自动登录、图片 OCR、QQ 群文件导入、上课通知、桌面小组件和 Keychain 自动登录；导入使用粘贴文本。
+- Android / Windows / PWA 为 v0.1 核心版，共用 Web UI：没有教务网页自动登录、图片 OCR、QQ 群文件导入、上课通知、桌面小组件和 Keychain 自动登录；导入使用粘贴文本。
+- PWA 需要 HTTPS 或 localhost 才能注册 Service Worker；iPhone/iPad 必须用 Safari「添加到主屏幕」，微信/Chrome 内置浏览器不行。数据在浏览器 `localStorage`，清除网站数据或卸载 PWA 会丢失，请先导出 JSON；离线只保证已缓存的 App Shell，首次打开仍需联网。
 - Windows 安装包未签名、未在真实 Windows 机器上运行过，只校验了 NSIS/PE 结构并验证了同一份 Electron 资源；首次运行可能触发 SmartScreen。Android 为 debug 签名，未上架应用商店。
 
 ## 截图
+
+| PWA 手机（课表） | PWA 桌面（学习） | PWA 安装引导（iOS） |
+| --- | --- | --- |
+| ![](docs/pwa/screenshots/timetable-mobile.png) | ![](docs/pwa/screenshots/study-desktop.png) | ![](docs/pwa/screenshots/ios-install-help.png) |
 
 | Android 版（课表） | Android 版（学习） | Windows 版（Electron） |
 | --- | --- | --- |
